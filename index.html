@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SecRadar — Personal Security &amp; Triage Workbench</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #16a34a;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #111827;
+      --surface-subtle: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand strong { font-size: 17px; letter-spacing: -0.01em; }
+    .brand span { color: var(--muted); font-size: 12px; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    nav {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      border-top: 1px solid var(--border);
+      padding: 6px 0;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface-subtle);
+      border-color: var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+    main { padding: 20px 0 48px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    h1, h2, h3 { margin: 0 0 6px; font-weight: 600; }
+    h2 { font-size: 16px; }
+    h3 { font-size: 14px; }
+    p.sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+    textarea { min-height: 92px; font-family: var(--mono); font-size: 12px; }
+    .mono { font-family: var(--mono); }
+    button {
+      padding: 7px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .kpi { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+    }
+    .alert-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 8px;
+      background: var(--surface-subtle);
+    }
+    .meter-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .meter-fill { height: 100%; width: 0%; transition: width 0.2s ease; }
+    .term {
+      background: #0b1220;
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      padding: 12px;
+      border-radius: var(--radius);
+      min-height: 220px;
+      max-height: 360px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      margin-bottom: 8px;
+    }
+    dialog {
+      width: min(560px, calc(100vw - 24px));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      padding: 18px;
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .hidden { display: none; }
+    @media print {
+      header, .controls, button, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <strong>SecRadar</strong>
+          <span>Local-first security &amp; triage workbench</span>
+        </div>
+        <div class="controls">
+          <select id="siloSelect" aria-label="Workspaces" style="width:auto;min-width:150px;"></select>
+          <button id="addSiloBtn" type="button">+ Workspace</button>
+          <button id="pwModalBtn" type="button" class="primary">Password Check</button>
+          <button id="themeBtn" type="button">Dark mode</button>
+          <button id="helpBtn" type="button" aria-label="Quick Help">?</button>
+        </div>
+      </div>
+      <nav id="tabs" role="tablist"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel">
+      <div class="grid-3">
+        <div class="card"><div class="pill">Alerts to review</div><div id="kpiReview" class="kpi">0</div><p class="sub">Cleared only when you mark Done.</p></div>
+        <div class="card"><div class="pill">Apps &amp; keywords watched</div><div id="kpiTrackers" class="kpi">0</div><p class="sub">Scoped to active workspace.</p></div>
+        <div class="card"><div class="pill">Device checkup</div><div id="kpiCheckup" class="kpi">0%</div><p class="sub">Saved in this browser.</p></div>
+      </div>
+      <div class="card">
+        <h2>Recent Alerts</h2>
+        <p class="sub">Matches your watched apps against <span class="mono">./data/intel.json</span> or built-in sample advisories.</p>
+        <div id="dashAlerts"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TOOLS -->
+    <section id="tab-tools" class="tab-panel hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>IP Address Lookup</h2>
+          <p class="sub">Checks private/reserved ranges locally first, then looks up public network attribution.</p>
+          <div class="row">
+            <input id="ipInput" class="mono" placeholder="e.g. 1.1.1.1 or 2001:4860:4860::8888" />
+            <button id="ipLookupBtn" class="primary" type="button">Lookup</button>
+          </div>
+          <pre id="ipOut" class="mono" style="margin-top:10px;font-size:12px;">Network attribution only (VPNs, proxies, and carrier NAT mask true origin).</pre>
+        </div>
+
+        <div class="card">
+          <h2>Email Safety Check</h2>
+          <p class="sub">Verify sender domain records via DNS-over-HTTPS or paste raw email headers for local checks.</p>
+          <div class="row" style="margin-bottom:8px;">
+            <input id="emailDomainInput" placeholder="domain or sender (e.g. example.com)" />
+            <button id="dnsCheckBtn" class="primary" type="button">Check DNS</button>
+          </div>
+          <textarea id="headerInput" placeholder="Optional: paste Authentication-Results, Received-SPF, DKIM-Signature, Return-Path..."></textarea>
+          <div class="row" style="margin-top:8px;">
+            <button id="headerCheckBtn" type="button">Inspect Headers</button>
+          </div>
+          <pre id="emailOut" class="mono" style="margin-top:10px;font-size:12px;">Does not verify whether a specific mailbox exists.</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Password Maker (From Your Words)</h2>
+        <p class="sub">Deterministic shaping in memory only. No randomness is injected, nothing is saved, and no requests are sent.</p>
+        <div class="grid-3">
+          <div>
+            <label for="pmWords">Your words or letters</label>
+            <input id="pmWords" autocomplete="off" spellcheck="false" placeholder="e.g. banyan monsoon trail" />
+          </div>
+          <div>
+            <label for="pmSep">Separator</label>
+            <select id="pmSep">
+              <option value="-">Hyphen (-)</option>
+              <option value=".">Dot (.)</option>
+              <option value="_">Underscore (_)</option>
+              <option value=" ">Space ( )</option>
+            </select>
+          </div>
+          <div>
+            <label for="pmTag">Optional tag or year</label>
+            <input id="pmTag" autocomplete="off" spellcheck="false" placeholder="e.g. 2026 or lab" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button id="pmBuildBtn" class="primary" type="button">Shape Password</button>
+          <button id="pmOpenModalBtn" type="button">Open Strength Window</button>
+          <button id="pmCopyBtn" type="button">Copy</button>
+        </div>
+        <div id="pmOut" class="mono" style="margin-top:10px;font-size:13px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TERMINAL -->
+    <section id="tab-terminal" class="tab-panel hidden">
+      <div class="card">
+        <h2>Local Terminal</h2>
+        <p class="sub">Type <span class="mono">help</span>, <span class="mono">trackers</span>, <span class="mono">alerts</span>, <span class="mono">silos</span>, or <span class="mono">clear</span>.</p>
+        <div id="termLog" class="term"></div>
+        <div class="row">
+          <input id="termInput" class="mono" placeholder="Enter command..." autocomplete="off" />
+          <button id="termRunBtn" class="primary" type="button">Run</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DEVICE SECURITY -->
+    <section id="tab-device" class="tab-panel hidden">
+      <div class="card">
+        <h2>Phone &amp; Laptop Checkup</h2>
+        <p class="sub">Practical steps saved locally in this browser.</p>
+        <div id="checkupList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DAILY SUMMARY & ALERTS -->
+    <section id="tab-alerts" class="tab-panel hidden">
+      <div class="card">
+        <h2>Add Apps to Watch</h2>
+        <div class="grid-3">
+          <div>
+            <label for="watchName">Pick by name or keyword</label>
+            <input id="watchName" placeholder="e.g. WordPress, OpenSSH, Nginx" />
+          </div>
+          <div>
+            <label for="watchMode">Rule type</label>
+            <select id="watchMode">
+              <option value="app">App / Stack</option>
+              <option value="keyword">Keyword alert</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button id="addWatchBtn" class="primary" type="button" style="width:100%;">Save Tracker</button>
+          </div>
+        </div>
+        <p id="watchPreview" class="sub" style="margin-top:8px;">Alert me when a story affects your selected items.</p>
+        <div style="margin-top:10px;">
+          <label for="importFile">Import a tool list (.csv, .json, .xml, .txt)</label>
+          <input id="importFile" type="file" accept=".csv,.json,.xml,.txt" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <h2>Alerts</h2>
+          <div class="row" id="alertFilterBar">
+            <button data-state="review" class="primary" type="button">To review</button>
+            <button data-state="all" type="button">All</button>
+            <button data-state="pinned" type="button">Pinned</button>
+            <button data-state="starred" type="button">Starred</button>
+            <button data-state="done" type="button">Done</button>
+          </div>
+        </div>
+        <div id="alertsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Daily Summary Digest</h2>
+        <p class="sub">Copyable plain-text summary for Telegram or WhatsApp digests.</p>
+        <textarea id="digestOut" readonly></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button id="refreshDigestBtn" type="button">Rebuild Digest</button>
+          <button id="copyDigestBtn" class="primary" type="button">Copy Digest</button>
+          <button onclick="window.print()" type="button">Print / Save PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: NEWS -->
+    <section id="tab-news" class="tab-panel hidden">
+      <div class="card">
+        <h2>Security Advisories</h2>
+        <p class="sub">Loads <span class="mono">./data/intel.json</span> when hosted; falls back to sample entries offline.</p>
+        <div id="newsList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PASSWORD CHECK & STRENGTHEN MODAL -->
+  <dialog id="pwDialog">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <div>
+        <h2 style="margin:0;">Password Check &amp; Strengthen</h2>
+        <span class="pill">Local memory only · Never saved</span>
+      </div>
+      <button id="closePwDialog" type="button">Close</button>
+    </div>
+    <label for="pwInput">Enter password or words</label>
+    <div class="row">
+      <input id="pwInput" class="mono" autocomplete="off" spellcheck="false" placeholder="Type here..." />
+      <button id="pwClearBtn" type="button">Clear</button>
+    </div>
+    <div class="meter-track"><div id="pwMeter" class="meter-fill"></div></div>
+    <div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted);">
+      <span id="pwScoreText">Estimated resistance: Empty (0 / 100)</span>
+      <span id="pwLenText">0 chars</span>
+    </div>
+    <ul id="pwNotes" style="padding-left:18px;margin:10px 0;font-size:13px;color:var(--muted);"></ul>
+    <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;" />
+    <label for="pwMode">Strengthen from your words (deterministic, no randomness)</label>
+    <div class="row" style="margin-bottom:8px;">
+      <select id="pwMode">
+        <option value="passphrase">Passphrase (Title-Case + Separator)</option>
+        <option value="compact">Compact Fragments</option>
+        <option value="caseboost">Alternating Case Boost</option>
+      </select>
+      <input id="pwSepInput" class="mono" value="-" style="width:72px;" aria-label="Separator" />
+      <button id="pwApplyBtn" class="primary" type="button">Apply</button>
+    </div>
+    <div class="row">
+      <input id="pwResult" class="mono" readonly autocomplete="off" />
+      <button id="pwCopyBtn" type="button">Copy</button>
+    </div>
+  </dialog>
+
+  <!-- QUICK HELP MODAL -->
+  <dialog id="helpDialog">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <h2 style="margin:0;">Quick Help</h2>
+      <button id="closeHelpDialog" type="button">Close</button>
+    </div>
+    <p class="sub">Everything runs client-side. Opening an alert does not remove it; use <strong>Done</strong> to clear it from <strong>To review</strong>.</p>
+    <p class="sub">Password checks use deterministic rules in memory without storing values or calling external APIs.</p>
+  </dialog>
+
+  <script>
+    const TABS = [
+      ["dashboard", "Dashboard"],
+      ["tools", "Tools"],
+      ["terminal", "Terminal"],
+      ["device", "Phone & Laptop Checkup"],
+      ["alerts", "Daily Summary & Alerts"],
+      ["news", "News"]
+    ];
+    const SAMPLE_INTEL = [
+      { id: "adv-1", title: "WordPress core & plugin advisory", tag: "WordPress", actionable: true, date: "2026-12-28", summary: "Review active plugins and apply vendor patches on staging first." },
+      { id: "adv-2", title: "OpenSSH server hardening note", tag: "OpenSSH", actionable: true, date: "2026-12-27", summary: "Restrict key-based login and audit exposed management ports." },
+      { id: "adv-3", title: "Monthly browser & OS release roundup", tag: "Browser", actionable: false, date: "2026-12-26", summary: "General summary of routine desktop and mobile security updates." }
+    ];
+    const CHECKUP_ITEMS = [
+      "Enable OS automatic security updates on phone and laptop",
+      "Turn on full-disk encryption (BitLocker / FileVault)",
+      "Use a password manager with unique credentials and MFA",
+      "Review browser extensions and remove unused permissions",
+      "Disable unused SSH/RDP/SMB exposure on local networks"
+    ];
+
+    const state = {
+      theme: localStorage.getItem("sr_theme") || "light",
+      silos: JSON.parse(localStorage.getItem("sr_silos") || '["All Silos","Personal Lab","Client Work"]'),
+      activeSilo: localStorage.getItem("sr_silo") || "All Silos",
+      trackers: JSON.parse(localStorage.getItem("sr_trackers") || '[{"id":"t1","name":"WordPress","mode":"app","silo":"All Silos"}]'),
+      alertFlags: JSON.parse(localStorage.getItem("sr_flags") || "{}"),
+      checkup: JSON.parse(localStorage.getItem("sr_checkup") || "{}"),
+      alertFilter: "review",
+      intel: SAMPLE_INTEL
+    };
+
+    function saveState() {
+      localStorage.setItem("sr_theme", state.theme);
+      localStorage.setItem("sr_silos", JSON.stringify(state.silos));
+      localStorage.setItem("sr_silo", state.activeSilo);
+      localStorage.setItem("sr_trackers", JSON.stringify(state.trackers));
+      localStorage.setItem("sr_flags", JSON.stringify(state.alertFlags));
+      localStorage.setItem("sr_checkup", JSON.stringify(state.checkup));
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("themeBtn").textContent = state.theme === "dark" ? "Light mode" : "Dark mode";
+    }
+
+    function renderTabs() {
+      const nav = document.getElementById("tabs");
+      nav.innerHTML = "";
+      TABS.forEach(([id, label], i) => {
+        const btn = document.createElement("button");
+        btn.className = "tab-btn";
+        btn.textContent = label;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", i === 0 ? "true" : "false");
+        btn.onclick = () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", "false"));
+          btn.setAttribute("aria-selected", "true");
+          document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+          document.getElementById("tab-" + id).classList.remove("hidden");
+        };
+        nav.appendChild(btn);
+      });
+    }
+
+    function renderSilos() {
+      const sel = document.getElementById("siloSelect");
+      sel.innerHTML = "";
+      state.silos.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        if (s === state.activeSilo) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function getScopedAlerts() {
+      const activeTrackers = state.trackers.filter(t => state.activeSilo === "All Silos" || t.silo === state.activeSilo || t.silo === "All Silos");
+      return state.intel.map(item => {
+        const matched = activeTrackers.some(t => item.title.toLowerCase().includes(t.name.toLowerCase()) || item.tag.toLowerCase().includes(t.name.toLowerCase()));
+        const flag = state.alertFlags[item.id] || { pinned: false, starred: false, done: false };
+        return { ...item, matched, ...flag };
+      });
+    }
+
+    function renderAlerts() {
+      const all = getScopedAlerts();
+      const filtered = all.filter(a => {
+        if (state.alertFilter === "review") return !a.done;
+        if (state.alertFilter === "pinned") return a.pinned;
+        if (state.alertFilter === "starred") return a.starred;
+        if (state.alertFilter === "done") return a.done;
+        return true;
+      });
+
+      const target = document.getElementById("alertsList");
+      target.innerHTML = filtered.length ? "" : "<p class=\"sub\">No alerts in this view.</p>";
+      filtered.forEach(a => {
+        const div = document.createElement("div");
+        div.className = "alert-item";
+        div.innerHTML = `
+          <div class="row" style="justify-content:space-between;">
+            <strong>${escapeHtml(a.title)}</strong>
+            <span class="pill">${a.actionable ? "Needs action" : "General news"} · ${escapeHtml(a.date)}</span>
+          </div>
+          <p class="sub" style="margin:6px 0;">${escapeHtml(a.summary)}</p>
+          <div class="row">
+            <button type="button" data-act="pin" data-id="${a.id}">${a.pinned ? "Unpin" : "Pin"}</button>
+            <button type="button" data-act="star" data-id="${a.id}">${a.starred ? "Unstar" : "Star"}</button>
+            <button type="button" data-act="done" data-id="${a.id}">${a.done ? "Reopen" : "Done"}</button>
+          </div>`;
+        target.appendChild(div);
+      });
+
+      target.querySelectorAll("button[data-act]").forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.id;
+          const act = btn.dataset.act;
+          const cur = state.alertFlags[id] || { pinned: false, starred: false, done: false };
+          if (act === "pin") cur.pinned = !cur.pinned;
+          if (act === "star") cur.starred = !cur.starred;
+          if (act === "done") cur.done = !cur.done;
+          state.alertFlags[id] = cur;
+          saveState();
+          renderAll();
+        };
+      });
+
+      document.getElementById("kpiReview").textContent = String(all.filter(a => !a.done).length);
+      document.getElementById("kpiTrackers").textContent = String(state.trackers.length);
+      document.getElementById("dashAlerts").innerHTML = all.slice(0, 3).map(a =>
+        `<div class="alert-item"><strong>${escapeHtml(a.title)}</strong> <span class="pill">${a.done ? "Done" : "To review"}</span><div class="sub">${escapeHtml(a.summary)}</div></div>`
+      ).join("");
+    }
+
+    function renderCheckup() {
+      const box = document.getElementById("checkupList");
+      box.innerHTML = "";
+      let doneCount = 0;
+      CHECKUP_ITEMS.forEach((item, idx) => {
+        const checked = Boolean(state.checkup[idx]);
+        if (checked) doneCount++;
+        const row = document.createElement("label");
+        row.className = "row";
+        row.style.marginBottom = "8px";
+        row.innerHTML = `<input type="checkbox" style="width:auto;" ${checked ? "checked" : ""} /> <span>${escapeHtml(item)}</span>`;
+        row.querySelector("input").onchange = e => {
+          state.checkup[idx] = e.target.checked;
+          saveState();
+          renderCheckup();
+        };
+        box.appendChild(row);
+      });
+      document.getElementById("kpiCheckup").textContent = Math.round((doneCount / CHECKUP_ITEMS.length) * 100) + "%";
+    }
+
+    function renderNews() {
+      document.getElementById("newsList").innerHTML = state.intel.map(n =>
+        `<div class="alert-item"><div class="row" style="justify-content:space-between;"><strong>${escapeHtml(n.title)}</strong><span class="pill">${escapeHtml(n.tag)} · ${escapeHtml(n.date)}</span></div><p class="sub" style="margin:4px 0 0;">${escapeHtml(n.summary)}</p></div>`
+      ).join("");
+    }
+
+    function buildDigest() {
+      const openAlerts = getScopedAlerts().filter(a => !a.done);
+      const lines = [
+        `SecRadar Digest (${state.activeSilo}) — ${new Date().toISOString().slice(0, 10)}`,
+        `Watched items: ${state.trackers.map(t => t.name).join(", ") || "None"}`,
+        `Open alerts: ${openAlerts.length}`,
+        ...openAlerts.map(a => `- [${a.actionable ? "ACTION" : "INFO"}] ${a.title}`)
+      ];
+      document.getElementById("digestOut").value = lines.join("\n");
+    }
+
+    function evaluatePassword(pw) {
+      if (!pw) return { score: 0, label: "Empty", notes: ["Enter words or a password to check."] };
+      let score = 0;
+      const notes = [];
+      if (pw.length >= 20) score += 45;
+      else if (pw.length >= 16) score += 38;
+      else if (pw.length >= 14) score += 30;
+      else if (pw.length >= 12) score += 22;
+      else { score += 10; notes.push("Aim for at least 14 characters for stronger resistance."); }
+
+      const varieties = [/[a-z]/.test(pw), /[A-Z]/.test(pw), /\d/.test(pw), /[^a-zA-Z0-9\s]/.test(pw), /\s/.test(pw)].filter(Boolean).length;
+      score += Math.min(35, varieties * 8);
+      score += Math.round((new Set(pw).size / pw.length) * 20);
+
+      if (/(012|123|234|345|456|567|678|789|abc|qwerty|password|admin)/i.test(pw)) {
+        score -= 20;
+        notes.push("Common sequence or word detected.");
+      }
+      if (/(.)\1{2,}/.test(pw)) {
+        score -= 10;
+        notes.push("Repeated characters lower resistance.");
+      }
+      score = Math.max(0, Math.min(100, score));
+      const label = score >= 85 ? "Very Strong" : score >= 65 ? "Strong" : score >= 40 ? "Fair" : "Weak";
+      if (!notes.length) notes.push("Length and character spread look solid. Avoid reusing across accounts.");
+      return { score, label, notes };
+    }
+
+    function shapeFromWords(raw, mode, sep, tag) {
+      const words = raw.trim().split(/[\s,_\-.]+/).filter(Boolean);
+      if (!words.length) return "";
+      const suffix = tag.trim() ? `${sep}${tag.trim()}` : "";
+      if (mode === "compact") {
+        return words.map((w, i) => (i % 2 === 0 ? w.slice(0, 3).toUpperCase() : w.slice(0, 4).toLowerCase())).join(sep) + suffix;
+      }
+      if (mode === "caseboost") {
+        return words.map((w, i) => (i % 2 === 0 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(sep) + suffix;
+      }
+      return words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(sep) + suffix;
+    }
+
+    function renderPasswordMeter() {
+      const pw = document.getElementById("pwInput").value;
+      const res = evaluatePassword(pw);
+      const fill = document.getElementById("pwMeter");
+      fill.style.width = res.score + "%";
+      fill.style.background = res.score >= 85 ? "var(--ok)" : res.score >= 65 ? "var(--accent)" : res.score >= 40 ? "var(--warn)" : "var(--danger)";
+      document.getElementById("pwScoreText").textContent = `Estimated resistance: ${res.label} (${res.score} / 100)`;
+      document.getElementById("pwLenText").textContent = `${pw.length} chars`;
+      document.getElementById("pwNotes").innerHTML = res.notes.map(n => `<li>${escapeHtml(n)}</li>`).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function logTerm(msg) {
+      const el = document.getElementById("termLog");
+      el.textContent += msg + "\n";
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function renderAll() {
+      renderSilos();
+      renderAlerts();
+      renderCheckup();
+      renderNews();
+      buildDigest();
+    }
+
+    // Wire events
+    document.getElementById("themeBtn").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; saveState(); applyTheme(); };
+    document.getElementById("siloSelect").onchange = e => { state.activeSilo = e.target.value; saveState(); renderAll(); };
+    document.getElementById("addSiloBtn").onclick = () => {
+      const name = prompt("New workspace name:");
+      if (name && !state.silos.includes(name.trim())) {
+        state.silos.push(name.trim());
+        state.activeSilo = name.trim();
+        saveState();
+        renderAll();
+      }
+    };
+    document.getElementById("watchName").oninput = e => {
+      const v = e.target.value.trim() || "your selected items";
+      document.getElementById("watchPreview").textContent = `Alert me when a story affects ${v}.`;
+    };
+    document.getElementById("addWatchBtn").onclick = () => {
+      const name = document.getElementById("watchName").value.trim();
+      if (!name) return;
+      state.trackers.push({ id: "t-" + Date.now(), name, mode: document.getElementById("watchMode").value, silo: state.activeSilo });
+      document.getElementById("watchName").value = "";
+      saveState();
+      renderAll();
+    };
+    document.getElementById("importFile").onchange = async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const tokens = [...new Set((text.match(/\b(WordPress|Nginx|Apache|OpenSSH|PHP|Docker|Kubernetes|PostgreSQL|Redis)\b/gi) || []).map(x => x.trim()))];
+      tokens.forEach(name => state.trackers.push({ id: "imp-" + name + "-" + Date.now(), name, mode: "app", silo: state.activeSilo }));
+      saveState();
+      renderAll();
+    };
+    document.querySelectorAll("#alertFilterBar button").forEach(btn => {
+      btn.onclick = () => {
+        state.alertFilter = btn.dataset.state;
+        document.querySelectorAll("#alertFilterBar button").forEach(b => b.classList.remove("primary"));
+        btn.classList.add("primary");
+        renderAlerts();
+      };
+    });
+
+    // IP Lookup
+    document.getElementById("ipLookupBtn").onclick = async () => {
+      const ip = document.getElementById("ipInput").value.trim();
+      const out = document.getElementById("ipOut");
+      if (!ip) return;
+      if (/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc00:|fd00:)/i.test(ip)) {
+        out.textContent = `${ip} is a private, loopback, or internal address (no external lookup performed).`;
+        return;
+      }
+      out.textContent = "Checking...";
+      try {
+        const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || "Lookup failed");
+        out.textContent = `IP: ${data.ip}\nOrg/ASN: ${data.connection?.org || "n/a"} (${data.connection?.asn || "n/a"})\nLocation: ${data.city || "?"}, ${data.region || "?"}, ${data.country || "?"}`;
+      } catch (err) {
+        out.textContent = `Lookup unavailable in this environment (${err.message}). Try again in your browser.`;
+      }
+    };
+
+    // Email Safety Check
+    document.getElementById("dnsCheckBtn").onclick = async () => {
+      const raw = document.getElementById("emailDomainInput").value.trim();
+      const domain = raw.includes("@") ? raw.split("@")[1] : raw;
+      const out = document.getElementById("emailOut");
+      if (!domain) return;
+      out.textContent = "Querying DNS records...";
+      try {
+        const [mxRes, txtRes, dmarcRes] = await Promise.all([
+          fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`).then(r => r.json()),
+          fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=TXT`).then(r => r.json()),
+          fetch(`https://dns.google/resolve?name=${encodeURIComponent("_dmarc." + domain)}&type=TXT`).then(r => r.json())
+        ]);
+        const mx = (mxRes.Answer || []).map(a => a.data).join("; ") || "None found";
+        const spf = (txtRes.Answer || []).map(a => a.data).find(d => d.includes("v=spf1")) || "No SPF record";
+        const dmarc = (dmarcRes.Answer || []).map(a => a.data).find(d => d.includes("v=DMARC1")) || "No DMARC record";
+        out.textContent = `Domain: ${domain}\nMX: ${mx}\nSPF: ${spf}\nDMARC: ${dmarc}`;
+      } catch (err) {
+        out.textContent = `DNS query blocked or offline (${err.message}). Paste headers below for local inspection.`;
+      }
+    };
+    document.getElementById("headerCheckBtn").onclick = () => {
+      const h = document.getElementById("headerInput").value;
+      const pick = re => (h.match(re) || ["Not found"])[0];
+      document.getElementById("emailOut").textContent = [
+        "Auth-Results: " + pick(/Authentication-Results:[^\n]+/i),
+        "Received-SPF: " + pick(/Received-SPF:[^\n]+/i),
+        "DKIM-Signature: " + (h.includes("DKIM-Signature:") ? "Present" : "Missing"),
+        "Return-Path: " + pick(/Return-Path:[^\n]+/i)
+      ].join("\n");
+    };
+
+    // Password Maker & Modal
+    document.getElementById("pmBuildBtn").onclick = () => {
+      const shaped = shapeFromWords(document.getElementById("pmWords").value, "passphrase", document.getElementById("pmSep").value, document.getElementById("pmTag").value);
+      document.getElementById("pmOut").textContent = shaped || "Enter at least one word.";
+    };
+    document.getElementById("pmCopyBtn").onclick = () => {
+      const txt = document.getElementById("pmOut").textContent;
+      if (txt) navigator.clipboard?.writeText(txt);
+    };
+    const pwDialog = document.getElementById("pwDialog");
+    const openPw = () => { pwDialog.showModal(); renderPasswordMeter(); };
+    document.getElementById("pwModalBtn").onclick = openPw;
+    document.getElementById("pmOpenModalBtn").onclick = () => {
+      document.getElementById("pwInput").value = document.getElementById("pmWords").value;
+      openPw();
+    };
+    document.getElementById("closePwDialog").onclick = () => {
+      document.getElementById("pwInput").value = "";
+      document.getElementById("pwResult").value = "";
+      pwDialog.close();
+    };
+    document.getElementById("pwInput").oninput = renderPasswordMeter;
+    document.getElementById("pwClearBtn").onclick = () => {
+      document.getElementById("pwInput").value = "";
+      document.getElementById("pwResult").value = "";
+      renderPasswordMeter();
+    };
+    document.getElementById("pwApplyBtn").onclick = () => {
+      const out = shapeFromWords(document.getElementById("pwInput").value, document.getElementById("pwMode").value, document.getElementById("pwSepInput").value || "-", "");
+      document.getElementById("pwResult").value = out;
+    };
+    document.getElementById("pwCopyBtn").onclick = () => {
+      const v = document.getElementById("pwResult").value;
+      if (v) navigator.clipboard?.writeText(v);
+    };
+
+    // Quick Help
+    const helpDialog = document.getElementById("helpDialog");
+    document.getElementById("helpBtn").onclick = () => helpDialog.showModal();
+    document.getElementById("closeHelpDialog").onclick = () => helpDialog.close();
+
+    // Terminal
+    const runTerm = () => {
+      const input = document.getElementById("termInput");
+      const cmd = input.value.trim();
+      input.value = "";
+      if (!cmd) return;
+      logTerm("> " + cmd);
+      if (cmd === "help") logTerm("Commands: help, silos, trackers, alerts, clear");
+      else if (cmd === "silos") logTerm(state.silos.join(", "));
+      else if (cmd === "trackers") logTerm(state.trackers.map(t => `${t.name} (${t.silo})`).join(", ") || "none");
+      else if (cmd === "alerts") logTerm(getScopedAlerts().filter(a => !a.done).map(a => a.title).join(" | ") || "none");
+      else if (cmd === "clear") document.getElementById("termLog").textContent = "";
+      else logTerm("Unknown command. Type 'help'.");
+    };
+    document.getElementById("termRunBtn").onclick = runTerm;
+    document.getElementById("termInput").onkeydown = e => { if (e.key === "Enter") runTerm(); };
+
+    // Digest
+    document.getElementById("refreshDigestBtn").onclick = buildDigest;
+    document.getElementById("copyDigestBtn").onclick = () => navigator.clipboard?.writeText(document.getElementById("digestOut").value);
+
+    // Optional local intel feed
+    fetch("./data/intel.json").then(r => r.ok ? r.json() : null).then(data => {
+      if (Array.isArray(data) && data.length) { state.intel = data; renderAlerts(); renderNews(); }
+    }).catch(() => {});
+
+    applyTheme();
+    renderTabs();
+    renderAll();
+    logTerm("SecRadar ready. Type 'help' for local commands.");
+  </script>
+</body>
+</html>
