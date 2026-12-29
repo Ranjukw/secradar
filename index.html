@@ -215,7 +215,6 @@
       font-family: var(--mono);
       font-size: 11.5px;
     }
-    /* Floating Ask AI */
     .ai-fab {
       position: fixed;
       right: 18px;
@@ -331,7 +330,7 @@
     <section id="tab-dashboard" class="tab-panel">
       <div class="grid-4">
         <div class="card kpi-card warn"><div class="pill warn">To review</div><div id="kpiReview" class="kpi">0</div><p class="sub">Cleared only when marked Done.</p></div>
-        <div class="card kpi-card"><div class="pill accent">Watched items</div><div id="kpiTrackers" class="kpi">0</div><p class="sub">Apps &amp; keywords in scope.</p></div>
+        <div class="card kpi-card"><div class="pill accent">Watched items</div><div id="kpiTrackers" class="kpi">0</div><p class="sub">Scoped to active workspace.</p></div>
         <div class="card kpi-card ok"><div class="pill ok">Device checkup</div><div id="kpiCheckup" class="kpi">0%</div><p class="sub">Saved in this browser.</p></div>
         <div class="card kpi-card danger"><div class="pill danger">Needs action</div><div id="kpiAction" class="kpi">0</div><p class="sub">Open actionable advisories.</p></div>
       </div>
@@ -354,7 +353,7 @@
       <div class="grid-2">
         <div class="card">
           <h2>Recent Alerts</h2>
-          <p class="sub">Matched against <span class="mono">./data/intel.json</span> or built-in sample advisories.</p>
+          <p class="sub">Matched against <span class="mono">./data/intel.json</span> and your active workspace trackers.</p>
           <div id="dashAlerts"></div>
         </div>
         <div class="card">
@@ -608,7 +607,7 @@
       <button id="closeHelpDialog" type="button">Close</button>
     </div>
     <ul style="padding-left:18px;font-size:13px;color:var(--muted);margin:8px 0;">
-      <li><strong>Dashboard:</strong> Shows counts for your active workspace, quick actions, and posture progress.</li>
+      <li><strong>Workspaces:</strong> Switch between <em>All Silos</em>, <em>Personal Lab</em>, and <em>Client Work</em> to scope watched apps and alerts.</li>
       <li><strong>Tools:</strong> Look up public IPs, inspect domain DNS/email headers, and shape word-based passwords strictly in memory.</li>
       <li><strong>Terminal:</strong> Run commands like <span class="mono">help</span>, <span class="mono">nslookup</span>, <span class="mono">ip</span>, <span class="mono">base64</span>, or evaluate code with <span class="mono">js &lt;expr&gt;</span>.</li>
       <li><strong>Phone &amp; Laptop Checkup:</strong> Work through practical hardening items; progress saves in this browser.</li>
@@ -617,6 +616,10 @@
   </dialog>
 
   <script>
+    function safeJsonParse(raw, fallback) {
+      try { return JSON.parse(raw); } catch { return fallback; }
+    }
+
     const TABS = [
       ["dashboard", "Dashboard"],
       ["tools", "Tools"],
@@ -645,11 +648,14 @@
 
     const state = {
       theme: localStorage.getItem("sr_theme") || "light",
-      silos: JSON.parse(localStorage.getItem("sr_silos") || '["All Silos","Personal Lab","Client Work"]'),
+      silos: safeJsonParse(localStorage.getItem("sr_silos"), ["All Silos", "Personal Lab", "Client Work"]),
       activeSilo: localStorage.getItem("sr_silo") || "All Silos",
-      trackers: JSON.parse(localStorage.getItem("sr_trackers") || '[{"id":"t1","name":"WordPress","mode":"app","silo":"All Silos"}]'),
-      alertFlags: JSON.parse(localStorage.getItem("sr_flags") || "{}"),
-      checkup: JSON.parse(localStorage.getItem("sr_checkup") || "{}"),
+      trackers: safeJsonParse(localStorage.getItem("sr_trackers"), [
+        { id: "t1", name: "OpenSSH", mode: "app", silo: "Personal Lab" },
+        { id: "t2", name: "WordPress", mode: "app", silo: "Client Work" }
+      ]),
+      alertFlags: safeJsonParse(localStorage.getItem("sr_flags"), {}),
+      checkup: safeJsonParse(localStorage.getItem("sr_checkup"), {}),
       alertFilter: "review",
       intel: SAMPLE_INTEL
     };
@@ -701,11 +707,23 @@
         sel.appendChild(opt);
       });
     }
+    function getScopedTrackers() {
+      if (state.activeSilo === "All Silos") return state.trackers;
+      return state.trackers.filter(t => t.silo === state.activeSilo || t.silo === "All Silos");
+    }
     function getScopedAlerts() {
-      return state.intel.map(item => {
-        const flag = state.alertFlags[item.id] || { pinned: false, starred: false, done: false };
-        return { ...item, ...flag };
-      });
+      const scopedTrackers = getScopedTrackers();
+      const isAll = state.activeSilo === "All Silos";
+      return state.intel
+        .filter(item => {
+          if (isAll) return true;
+          const hay = `${item.title} ${item.tag} ${item.summary}`.toLowerCase();
+          return scopedTrackers.some(t => hay.includes(t.name.toLowerCase()));
+        })
+        .map(item => {
+          const flag = state.alertFlags[item.id] || { pinned: false, starred: false, done: false };
+          return { ...item, ...flag };
+        });
     }
     function renderAlerts() {
       const all = getScopedAlerts();
@@ -717,7 +735,7 @@
         return true;
       });
       const target = document.getElementById("alertsList");
-      target.innerHTML = filtered.length ? "" : "<p class=\"sub\">No alerts in this view.</p>";
+      target.innerHTML = filtered.length ? "" : `<p class="sub">No alerts in this view for <strong>${escapeHtml(state.activeSilo)}</strong>.</p>`;
       filtered.forEach(a => {
         const div = document.createElement("div");
         div.className = "alert-item";
@@ -751,12 +769,14 @@
       const pct = all.length ? Math.round((doneCount / all.length) * 100) : 0;
       document.getElementById("kpiReview").textContent = String(openCount);
       document.getElementById("kpiAction").textContent = String(all.filter(a => !a.done && a.actionable).length);
-      document.getElementById("kpiTrackers").textContent = String(state.trackers.length);
+      document.getElementById("kpiTrackers").textContent = String(getScopedTrackers().length);
       document.getElementById("postureAlertLbl").textContent = pct + "%";
       document.getElementById("postureAlertBar").style.width = pct + "%";
-      document.getElementById("dashAlerts").innerHTML = all.slice(0, 3).map(a =>
-        `<div class="alert-item"><div class="row" style="justify-content:space-between;"><strong>${escapeHtml(a.title)}</strong><span class="pill ${a.done ? "ok" : "warn"}">${a.done ? "Done" : "To review"}</span></div><div class="sub" style="margin:4px 0 0;">${escapeHtml(a.summary)}</div></div>`
-      ).join("");
+      document.getElementById("dashAlerts").innerHTML = all.length
+        ? all.slice(0, 3).map(a =>
+            `<div class="alert-item"><div class="row" style="justify-content:space-between;"><strong>${escapeHtml(a.title)}</strong><span class="pill ${a.done ? "ok" : "warn"}">${a.done ? "Done" : "To review"}</span></div><div class="sub" style="margin:4px 0 0;">${escapeHtml(a.summary)}</div></div>`
+          ).join("")
+        : `<p class="sub">No alerts match trackers in <strong>${escapeHtml(state.activeSilo)}</strong> yet.</p>`;
     }
     function renderCheckupGroup(items, prefix, containerId) {
       const box = document.getElementById(containerId);
@@ -788,9 +808,10 @@
     }
     function buildDigest() {
       const openAlerts = getScopedAlerts().filter(a => !a.done);
+      const scopedTrackers = getScopedTrackers();
       document.getElementById("digestOut").value = [
         `SecRadar Digest (${state.activeSilo}) — ${new Date().toISOString().slice(0, 10)}`,
-        `Watched items: ${state.trackers.map(t => t.name).join(", ") || "None"}`,
+        `Watched items: ${scopedTrackers.map(t => t.name).join(", ") || "None"}`,
         `Open alerts: ${openAlerts.length}`,
         ...openAlerts.map(a => `- [${a.actionable ? "ACTION" : "INFO"}] ${a.title}`)
       ].join("\n");
@@ -865,9 +886,9 @@
       } else if (head === "clear") {
         document.getElementById("termLog").textContent = "";
       } else if (head === "silos") {
-        logTerm(state.silos.join(", "));
+        logTerm(`${state.silos.join(", ")} (active: ${state.activeSilo})`);
       } else if (head === "trackers") {
-        logTerm(state.trackers.map(t => `${t.name} (${t.silo})`).join(", ") || "none");
+        logTerm(getScopedTrackers().map(t => `${t.name} (${t.silo})`).join(", ") || "none");
       } else if (head === "alerts") {
         logTerm(getScopedAlerts().filter(a => !a.done).map(a => a.title).join(" | ") || "none");
       } else if (head === "base64") {
@@ -1035,7 +1056,13 @@
 
     document.getElementById("aiFab").onclick = () => document.getElementById("aiDrawer").classList.toggle("hidden");
     document.getElementById("aiCloseBtn").onclick = () => document.getElementById("aiDrawer").classList.add("hidden");
-    document.getElementById("aiKeyToggle").onclick = () => document.getElementById("aiKeyBar").classList.toggle("hidden");
+    document.getElementById("aiKeyToggle").onclick = () => {
+      const bar = document.getElementById("aiKeyBar");
+      bar.classList.toggle("hidden");
+      if (!bar.classList.contains("hidden")) {
+        document.getElementById("aiKeyInput").value = localStorage.getItem("secradar_gemini_key") || "";
+      }
+    };
     document.getElementById("aiSaveKeyBtn").onclick = () => {
       const k = document.getElementById("aiKeyInput").value.trim();
       if (k) { localStorage.setItem("secradar_gemini_key", k); document.getElementById("aiKeyBar").classList.add("hidden"); appendAiMsg("API key saved locally in this browser.", "bot"); }
