@@ -4,6 +4,23 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SecRadar — Personal Security &amp; Triage Workbench</title>
+  <meta name="description" content="SecRadar is a local-first, single-file cybersecurity and triage workbench featuring workspace-scoped alerts, IP and DNS/email header checks, deterministic password checkup, interactive terminal, and device hardening checklists." />
+  <meta name="author" content="Ranju KW" />
+  <link rel="canonical" href="https://ranjukw.github.io/secradar/" />
+
+  <!-- Open Graph / LinkedIn -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ranjukw.github.io/secradar/" />
+  <meta property="og:title" content="SecRadar — Local-First Security &amp; Triage Workbench" />
+  <meta property="og:description" content="Zero-dependency browser workbench for alert triage, IP attribution, SPF/DMARC/DKIM checks, in-memory password strengthening, and laptop/phone hardening." />
+  <meta property="og:image" content="https://ranjukw.github.io/secradar/og-preview.png" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SecRadar — Local-First Security &amp; Triage Workbench" />
+  <meta name="twitter:description" content="Zero-dependency browser workbench for alert triage, IP attribution, SPF/DMARC/DKIM checks, and device hardening." />
+  <meta name="twitter:image" content="https://ranjukw.github.io/secradar/og-preview.png" />
+
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M16 5l9 4v6c0 5.6-3.8 10.6-9 12-5.2-1.4-9-6.4-9-12V9l9-4z' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='16' cy='15' r='3' fill='%23ffffff'/%3E%3Cpath d='M16 15l4-4' stroke='%2393c5fd' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -92,7 +109,7 @@
       color: var(--accent);
       font-weight: 600;
     }
-    main { padding: 20px 0 84px; }
+    main { padding: 20px 0 36px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .card {
@@ -534,6 +551,10 @@
         <div id="newsList"></div>
       </div>
     </section>
+
+    <footer class="wrap" style="padding:16px 0 64px;color:var(--muted);font-size:12px;border-top:1px solid var(--border);margin-top:24px;">
+      <strong>Disclaimer:</strong> SecRadar is a defensive, educational triage utility running locally in your browser. It is not a substitute for authorized security assessments (VAPT) or enterprise SIEM monitoring.
+    </footer>
   </main>
 
   <!-- FLOATING ASK AI (BYO-KEY) -->
@@ -826,7 +847,6 @@
       buildDigest();
     }
 
-    // Password tools
     function evaluatePassword(pw) {
       if (!pw) return { score: 0, label: "Empty", notes: ["Enter words or a password to check."] };
       let score = pw.length >= 20 ? 45 : pw.length >= 16 ? 38 : pw.length >= 14 ? 30 : pw.length >= 12 ? 22 : 10;
@@ -861,7 +881,6 @@
     const pwDialog = document.getElementById("pwDialog");
     function openPwModal() { pwDialog.showModal(); renderPasswordMeter(); }
 
-    // Terminal
     function logTerm(msg) {
       const el = document.getElementById("termLog");
       el.textContent += msg + "\n";
@@ -922,7 +941,6 @@
       }
     }
 
-    // Ask AI (BYO-key)
     function appendAiMsg(text, who) {
       const box = document.getElementById("aiMsgs");
       const div = document.createElement("div");
@@ -962,7 +980,6 @@
       }
     }
 
-    // Wire UI events
     document.getElementById("themeBtn").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; saveState(); applyTheme(); };
     document.getElementById("siloSelect").onchange = e => { state.activeSilo = e.target.value; saveState(); renderAll(); };
     document.getElementById("addSiloBtn").onclick = () => {
